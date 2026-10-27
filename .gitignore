@@ -1,0 +1,6 @@
+academic_data/*.csv
+academic_data/*.zip
+.DS_Store
+.venv/
+.idea/
+CLAUDE.md
