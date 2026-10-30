@@ -54,6 +54,16 @@ Sample rows from `training_set` (one row per institution × major):
 
 Outcome columns (`EARN_*` other than the target, `*_NAT`, `BBRR*`) are never loaded, to prevent target leakage. The raw CSV is not tracked in git; download it from the [College Scorecard data page](https://collegescorecard.ed.gov/data/) and place it in `academic_data/`.
 
+### Linear Regression (`src/linear_regression.py`)
+
+Linear regression trained from scratch with batch gradient descent (NumPy only) to minimize MSE:
+
+1. **Prepare features** (`prepare_features`): numeric features (`IPEDSCOUNT1`, `IPEDSCOUNT2`, `DEBT_ALL_STGP_ANY_MDN`) are standardized using training-set mean and standard deviation. Categorical features (`CONTROL`, `DISTANCE`, `MAIN`, `CIPCODE`) are one-hot encoded; development columns are aligned to the training columns, so majors unseen in training get all-zero indicators. This yields 298 features.
+2. **Train** (`gradient_descent`): weights start at zero and the bias at the mean training earnings. Each epoch computes predictions over the full training set and updates parameters with the MSE gradients `dw = (2/n) Xᵀ(ŷ − y)` and `db = 2 · mean(ŷ − y)`. Defaults: `learning_rate=0.01`, `epochs=5000`.
+3. **Evaluate**: `predict` computes `Xw + b`; training and development RMSE are reported in dollars.
+
+Run with `python src/linear_regression.py`.
+
 ---
 
 
