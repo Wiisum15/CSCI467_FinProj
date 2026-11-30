@@ -4,3 +4,5 @@ academic_data/*.zip
 .venv/
 .idea/
 CLAUDE.md
+/results/
+__pycache__/

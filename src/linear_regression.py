@@ -63,7 +63,7 @@ def prepare_features(train_df, dev_df):
     return X_train, X_dev
 
 
-def gradient_descent(X, y, learning_rate=0.01, epochs=5000):
+def gradient_descent(X, y, learning_rate=0.01, epochs=5000, l2=0.0, loss_history=None):
     # Initialize weights and bias
     n, d = X.shape
 
@@ -75,8 +75,13 @@ def gradient_descent(X, y, learning_rate=0.01, epochs=5000):
         predictions = X @ weights + bias
         errors = predictions - y
 
-        # Calculate gradients of mean squared error
-        dw = (2 / n) * (X.T @ errors)
+        # Record training MSE if a list was passed in (used for loss curves)
+        if loss_history is not None:
+            loss_history.append(np.mean(errors ** 2))
+
+        # Calculate gradients of mean squared error, plus the ridge penalty l2 * ||w||^2
+        # (the bias is not regularized)
+        dw = (2 / n) * (X.T @ errors) + 2 * l2 * weights
         db = 2 * np.mean(errors)
 
         # Update parameters
