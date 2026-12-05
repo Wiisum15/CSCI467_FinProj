@@ -1,0 +1,260 @@
+%%%%%%%% CSCI 467 EXAMPLE LATEX SUBMISSION FILE %%%%%%%%%%%%%%%%%
+%%%%%%%% Adapted from the ICML 2021 EXAMPLE LATEX SUBMISSION FILE %%%%%%%%%%%%%%%%%
+
+\documentclass{article}
+
+% Recommended, but optional, packages for figures and better typesetting:
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subfigure}
+\usepackage{booktabs} % for professional tables
+\usepackage{amsmath}
+\usepackage{array}
+
+% hyperref makes hyperlinks in the resulting PDF.
+% If your build breaks (sometimes temporarily if a hyperlink spans a page)
+% please comment out the following usepackage line and replace
+% \usepackage{icml2021} with \usepackage[nohyperref]{icml2021} above.
+\usepackage{hyperref}
+
+% Attempt to make hyperref and algorithmic work together better:
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Use the following line for the initial blind version submitted for review:
+%\usepackage{icml2021}
+
+% If accepted, instead use the following line for the camera-ready submission:
+\usepackage[accepted]{icml2021}
+
+\icmltitlerunning{Predicting Post-Completion Earnings of Bachelor's Programs}
+
+% Tighter spacing around tables and figures
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Predicting Post-Completion Earnings of Bachelor's Programs}
+
+\begin{icmlauthorlist}
+\icmlauthor{William Summerhill}{}
+\icmlauthor{Dmitrii Novikov}{}
+\end{icmlauthorlist}
+
+\vskip 0.3in
+]
+
+% this must go after the closing bracket ] following \twocolumn[ ...
+
+%\printAffiliationsAndNotice{} % leave blank if no need to mention equal contribution
+
+% An abstract is only needed for the final report.
+%\begin{abstract}
+%\end{abstract}
+
+%======================================================================
+\section{Introduction}
+
+Post-secondary education has become a foundational stepping stone toward socioeconomic independence for many Americans, and most high-school graduates now pursue college degrees \cite{hanson2026enrollment}. Yet its cost has grown considerably: the average federal loan debt is \$40,467 per student \cite{hanson2026debt}, while nearly half of American families cannot afford the true cost of living \cite{urban2026}. As such, prospective students increasingly need an accurate understanding of the costs and benefits of their desired degree.
+
+Our goal is to predict the median 4-year post-completion earnings of bachelor's programs using only pre-enrollment variables, such as \emph{major, institution type, attendance type, program size,} and \emph{student debt.} Since our proposal, we have begun adding Pell-grant recipient status, gender, institution prestige, and locality features, and have introduced XGBoost as a non-linear model to capture more complex relationships.
+
+%======================================================================
+\section{Related Work}
+
+A recent article by Agarwal et al.\ \yrcite{agarwal2026} uses a two-stage machine learning framework combining salary-bracket classification with continuous regression to predict early-career salaries, reporting an RMSE of \$13,900. Unlike their individual-level model, which includes post-graduation features such as employment type and sector, our model predicts program-level median earnings using only information available before enrollment.
+
+Bloem, Hu, and Hurwitz \yrcite{bloem2024} use the same College Scorecard field-of-study data to analyze earnings across approximately 1,500 colleges, finding that selectivity and earnings vary by field of study. Their identified limitations, such as limiting the data to students receiving federal aid, as well as privacy-based data suppression, also apply to our model.
+
+%======================================================================
+\section{Dataset and Evaluation}
+
+As stated in our project proposal, we are utilizing the U.S. Department of Education College Scorecard's most recent field-of-study cohort of graduates between 2015 and 2020 to train our model \cite{scorecard2026}. As the most recent, comprehensive data set, our model will be able to make predictions more consistent with the contemporary job market.
+
+Currently, a given distinct entry (or a specific bachelor's program) has the features listed in Table~\ref{tab:features}.
+
+\begin{table*}[t]
+\caption{Pre-enrollment features used by all models.}
+\label{tab:features}
+\vskip 0.15in
+\begin{center}
+\begin{small}
+\begin{tabular}{l p{8cm} l}
+\toprule
+\textbf{Feature} & \textbf{Description} & \textbf{Type} \\
+\midrule
+\texttt{CIPCODE} & Major (field of study) & Categorical \\
+\texttt{CONTROL} & Institution type: public, private nonprofit, private for-profit & Categorical \\
+\texttt{DISTANCE} & Attendance type: in-person, online, or hybrid & Categorical \\
+\texttt{MAIN} & Main campus vs.\ branch campus & Binary \\
+\texttt{IPEDSCOUNT1}, \texttt{IPEDSCOUNT2} & Program size (number of graduates) & Numeric \\
+\texttt{DEBT\_ALL\_STGP\_ANY\_MDN} & Median student debt at completion & Numeric \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table*}
+
+We will soon include the previously mentioned features, once proper formatting and filtration has been applied. In total, there are $\sim$228,000 data entries in the original data set. After filtering to only use bachelor's programs with reported 4-year earnings (as well as removing those with missing features data), our $n$ was reduced to 23,373. This data was then split randomly into proportions of 70-15-15 (or 16,361, 3,505, and 3,507) for our training, dev, and test set, respectively. Further filtering to apply the planned features previously described has not yet been implemented. To prevent leakage, fields beginning with ``\texttt{EARN\_*}'', ``\texttt{*\_NAT}'', and ``\texttt{BBRR*}'' were excluded.
+
+We additionally are employing RMSE and MAE (both measured in dollars) as our metrics, as to both penalize larger misses in data, as well as account for outliers influencing the dataset.
+
+It should be noted that this data is only representative of students who received federal aid. Though, given our stated goal, this is not so much an issue considering this is the set of students most in need of such information. Additionally, our suppression does ignore smaller programs, which stand as outliers.
+
+%======================================================================
+\section{Methods}
+
+With our inputs, as described above, we aim for a numerical output, a predicted median 4-year earnings, in dollars. We ran 4 separate models on our dataset, 2 as our baselines and 2 as our supervised learning models. Each model was fit only on the training set, with the dev set used to produce the metrics to tweak each model's hyperparameters.
+
+\subsection{Baselines}
+
+We elected to employ two baseline models: Overall Mean and Major Mean. The first predicts the average of all 4-year earnings in the training set, while the latter predicts based on the average by major program. Naturally, overall mean uses no hyperparameters. However, major mean does use overall mean as a fallback, in case it encounters a major that it was not trained on in the training set (hence overall mean's inclusion as a secondary baseline). These serve as a reasonable minimum bar for our machine learning models to clear, as raw averages are relatively superficial metrics.
+
+\subsection{Linear Regression with Gradient Descent}
+
+The first of our machine-learning models is Linear Regression with Gradient Descent. Prior to running, numeric features are standardized with training mean and standard deviation, and categorical features are split into new binary columns, totaling 298. Our dev columns also account for this categorical feature encoding, so categories (such as majors) unseen in training are encoded as all 0's. Then, using mean squared error, where $n$ is the number of training programs, $y_i$ and $\hat{y}_i$ are the observed and predicted earnings, $x_{ij}$ is the value of feature $j$ for program $i$, $w_0$ is the intercept/bias, and $w_j$ is the weight associated with feature $j$:
+\begin{align*}
+\mathrm{MSE} &= \frac{1}{n} \sum_{i} \left( y_i - \hat{y}_i \right)^2, \\
+\text{where } \hat{y}_i &= w_0 + \sum_j w_j x_{ij}
+\end{align*}
+We attempt to minimize our loss using the update rule:
+\[
+w \leftarrow w - \alpha \left( \frac{2}{n} \right) X^\top \left( \hat{y} - y \right)
+\]
+We also tested ridge regression (L2 regularization), which adds a penalty $\lambda \lVert w \rVert^2$ to the loss (the bias is not penalized). After sweeping $\lambda$ from $10^{-5}$ to $10^{-1}$ on the dev set, the best value ($\lambda = 10^{-5}$) improved dev RMSE by less than \$1 over the unregularized model. Since the improvement was negligible, we did not pursue it further.
+
+\subsection{XGBoost}
+
+Lastly, we employed XGBoost as our non-linear machine learning model. This way, more complex relationships between features can be captured, such as the effect of public vs.\ private institutions on a given major's outcomes.
+
+Our XGBoost model uses the same seven features as linear regression, but with categorical features passed in directly. Once more, since the category list is fixed from the training set, programs that appear in dev but not in training are considered missing.
+
+This model makes a single prediction near the mean training earnings, and branches off decision trees to fit the remaining errors. Their outputs are then scaled by the learning rate, prior to their addition. Our hyperparameters are the depth, or number of features that can interact in a tree, learning rate, minimum child weight (the minimum amount of data per leaf), the subsample (set to 80\%), and our tree count (chosen by early stopping). The final configuration was selected by the lowest dev RMSE across a 48-configuration grid.
+
+%======================================================================
+\section{Experiments}
+
+After running each model with optimized hyperparameters, we recorded each of their best performances in Table~\ref{tab:results}.
+
+\begin{table}[t]
+\caption{Training and development performance of each model with its selected hyperparameters.}
+\label{tab:results}
+\vskip 0.15in
+\begin{center}
+\begin{small}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{Train RMSE} & \textbf{Dev RMSE} & \textbf{Dev MAE} \\
+\midrule
+Overall mean & \$20,456 & \$20,665 & \$15,894 \\
+Major mean & \$12,670 & \$12,954 & \$8,691 \\
+Linear reg.\ (GD) & \$12,227 & \$12,296 & \$8,257 \\
+Ridge ($\lambda = 10^{-5}$) & \$12,231 & \$12,296 & \$8,258 \\
+\textbf{XGBoost} & \textbf{\$8,612} & \textbf{\$10,493} & \textbf{\$7,288} \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+Compared with our true baseline, Major Mean, overall mean's error was $\sim$60\% higher.
+
+\subsection{Linear Regression}
+
+Linear regression serves as the first of our machine learning models, albeit making for a simpler linear model. With it, we employed full-batch gradient descent, and tuned our hyperparameters, learning rate and number of epochs, to 0.2 and 20,000 epochs. Relatively speaking, its dev RMSE and dev MAE are $\sim$5.08\% and $\sim$5.00\% better than the corresponding Major Mean metrics.
+
+When tuning the hyperparameters of learning rate and epochs, we found the results in Table~\ref{tab:lr}.
+
+\begin{table}[t]
+\caption{Development RMSE of linear regression trained with gradient descent, by learning rate and number of epochs.}
+\label{tab:lr}
+\vskip 0.15in
+\begin{center}
+\begin{small}
+\begin{tabular}{lcc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Dev RMSE}} \\
+\cmidrule(lr){2-3}
+\textbf{Learning rate} & \textbf{5,000 epochs} & \textbf{20,000 epochs} \\
+\midrule
+0.01 & \$14,504 & \$12,930 \\
+0.05 & \$12,802 & \$12,401 \\
+0.1 & \$12,538 & \$12,323 \\
+0.2 & \$12,401 & \textbf{\$12,296} \\
+0.3 & \$12,350 & \$12,301 \\
+0.5 & Diverged & Diverged \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+Figure~\ref{fig:gd} shows the training curves behind Table~\ref{tab:lr}. Every stable learning rate converges toward the closed-form least-squares optimum (training RMSE of \$12,191); larger learning rates get there faster, until a learning rate of 0.5 diverges. Our selected setting reaches a training RMSE of \$12,227, confirming that our gradient descent implementation is essentially converged.
+
+\begin{figure}[t]
+\begin{center}
+\centerline{\includegraphics[width=\columnwidth]{figures/gd_loss_curve.png}}
+\caption{Training RMSE over 20,000 epochs of gradient descent for each stable learning rate (log-scale x-axis). The dashed line marks the closed-form least-squares optimum.}
+\label{fig:gd}
+\end{center}
+\vskip -0.2in
+\end{figure}
+
+As for ridge regression, its improvement over base linear regression was negligible across all values of $\lambda$ (dev RMSE degrades to \$18,865 at $\lambda = 10^{-1}$).
+
+\subsection{XGBoost}
+
+Our tuned XGBoost hyperparameters (depth, learning rate, minimum child weight, subsample, and early-stopping tree count) came out to 6, 0.03, 5, 0.8, and 413, respectively, with the top 10 configurations all within $\sim$\$60 of one another. This model saw the greatest performance, with $\sim$19\% lower dev RMSE than our major mean baseline.
+
+From these, it is clear XGBoost performed the best, but also had some overfitting, with a $\sim$\$1,900 increase in error from training to dev set. We also see that Major Program made the greatest impact on predictions, cutting error $\sim$37\% from overall mean. Moreover, the relationship between the other 6 features is significant, as XGBoost saw a 19\% increase in performance versus linear regression's 5\%. Lastly, we see that XGBoost had a higher RMSE compared to MAE, suggesting that there are a handful of rather sizeable errors, as opposed to many smaller ones.
+
+%======================================================================
+\section{Discussion}
+
+From XGBoost's predictions, we pulled a random sample of 40 programs from the dev set, and labeled each by source of error (Table~\ref{tab:errors}). Note: To inform labels, separate research was done to find each program's state, admission rate, and SAT average using the aforementioned secondary data file.
+
+\begin{table}[t]
+\caption{Sources of error in a random sample of 40 development-set XGBoost predictions. Percentages are prediction error relative to actual earnings (negative = underpredicted, positive = overpredicted).}
+\label{tab:errors}
+\vskip 0.15in
+\begin{center}
+\begin{small}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.55cm} c >{\raggedright\arraybackslash}p{4.4cm}}
+\toprule
+\textbf{Error source} & \textbf{$n$} & \textbf{Example} \\
+\midrule
+Accurate (within 10\%) & 22 & Youngstown State, Criminal Justice (+6\%) \\
+Selective/flagship school & 6 & Northeastern, Biochemistry (5\% admit rate, $-17\%$) \\
+High-wage metro area & 3 & Hood College, MD (DC area, $-24\%$) \\
+School-specific program & 3 & SUNY Purchase, Literature (+45\%) \\
+Lower-wage region & 2 & Jacksonville State, AL, Accounting (+16\%) \\
+Branch campus & 1 & Ohio Univ.--Lancaster, Chemistry (+27\%) \\
+Unclear (mixed direction) & 3 & Herzing Univ.--Minneapolis, Criminal Justice ($-17\%$) \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+From these errors, we can see a considerable feature that is missed by our models is the impact of selectivity. For instance, Yale is not distinguished from other private universities. As such, particularly with private-nonprofit schools, we see a higher RMSE, as elite institutions are grouped with smaller ones. This is consistent with Bloem et al.'s findings. We also see that geography was a notable factor, which intuitively makes sense as the cost of living is highly variable from location to location. Lastly, based on the discrepancy in RMSE and MAE, the primary concern is a smaller number of larger errors. For improvement, the clear next steps are the incorporation of institutional data on subsequent runs (to account for geography \& selectivity), employing a log-earnings target to address our right skew, and possibly increasing regularization for XGBoost as necessary.
+
+%======================================================================
+\section{Conclusion}
+
+Thus far, our model has developed meaningfully, with XGBoost appearing to be the most effective to model inter-feature relations. To improve, our primary next step is the inclusion of institutional data to account for selectivity and geography. Moreover, the relative success of XGBoost will likely entail us experimenting and adding more non-linear models.
+
+\nocite{*}
+{\raggedright
+\bibliography{main}
+\bibliographystyle{icml2021}
+}
+
+\end{document}
