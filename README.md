@@ -64,23 +64,46 @@ Linear regression trained from scratch with batch gradient descent (NumPy only) 
 
 Run with `python src/linear_regression.py`.
 
+### Random Forest (`src/random_forest.py`)
+
+A bagged ensemble of regression trees (scikit-learn `RandomForestRegressor`) on the same seven features:
+
+1. **Prepare features** (`build_features`): categorical features (`CIPCODE`, `CONTROL`, `DISTANCE`) are one-hot encoded and aligned to the training columns (297 features); numeric features are left unscaled, since trees only split on thresholds.
+2. **Train**: each tree is grown on a bootstrap sample of the training set, considering a random subset of features at each split; the prediction is the average over trees. Out-of-bag (OOB) RMSE is reported as a second check alongside dev RMSE.
+3. **Tune**: grid search on dev over `max_features` (0.05–1.0), `min_samples_leaf` (1–10) and `max_depth` (None, 20), then a curve of dev RMSE against the number of trees. Best: `max_features=0.05`, `min_samples_leaf=1`, `max_depth=None`, 500 trees.
+
+Run with `python src/random_forest.py` (writes `results/rf_tuning.csv`, `results/rf_tree_count.csv`, `results/rf_dev_predictions.csv`).
+
+---
+
+## Reproducing the results
+
+All results come from these commands, run from the repository root:
+
+| Command | Produces |
+|---|---|
+| `python main.py` | Dev-set comparison of every model (Train RMSE, Dev RMSE, Dev MAE, Dev R²) |
+| `python main.py --split test` | Final test-set comparison; run once, after all hyperparameters are fixed |
+| `python src/gd_sweep.py` | Learning-rate × epochs sweep for linear regression and the loss curve (`results/gd_sweep.csv`, `results/gd_loss_curve.png`) |
+| `python src/ridge_sweep.py` | Ridge penalty sweep (`results/ridge_sweep.csv`) |
+| `python src/XGBoost.py` | XGBoost grid search, feature importance, dev predictions (`results/xgb_*.csv`) |
+| `python src/random_forest.py` | Random forest grid search, tree-count curve, feature importance, dev predictions (`results/rf_*.csv`) |
+
+On macOS, XGBoost needs the OpenMP runtime: `brew install libomp`.
+
 ---
 
 
 ## Requirements
 
 - Python 3.8 or higher
-- Pandas
-- Scikit-learn
-- NumPy
-- Matplotlib
-- Seaborn
+- See `requirements.txt` (NumPy, pandas, scikit-learn, XGBoost, Matplotlib)
 ---
 ## Quickstart
 
 To quick start, follow these steps:
 
 1. Clone the repository: `git clone https://github.com/Wiisum15/CSCI467_FinProj.git`
-2. Navigate to the project directory: `cd your-repo`
+2. Navigate to the project directory: `cd CSCI467_FinProj`
 3. Install the required packages: `pip install -r requirements.txt`
 4. Run the main script: `python main.py`
