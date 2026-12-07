@@ -52,9 +52,8 @@ def run_linear_regression(training_set, tuning_set, learning_rate, epochs, l2_va
 
 
 def run_xgboost(training_set, tuning_set):
-    categories = XGBoost.fit_categories(training_set)
-    X_train, y_train = XGBoost.build_features(training_set, categories)
-    X_dev, y_dev = XGBoost.build_features(tuning_set, categories)
+    # Midterm results: original 7 features on the midterm split (load_data)
+    (X_train, y_train), (X_dev, y_dev) = XGBoost.prepare("midterm", training_set, tuning_set)
     model = XGBoost.train_model(X_train, y_train, X_dev, y_dev, n_estimators=2000, **XGB_BEST_PARAMS)
     return [
         ("XGBoost (tuned)",
