@@ -58,19 +58,19 @@ def run_linear_regression(training_set, tuning_set, eval_set, learning_rate, epo
 
 
 def run_xgboost(training_set, tuning_set, eval_set):
-    categories = XGBoost.fit_categories(training_set)
-    X_train, y_train = XGBoost.build_features(training_set, categories)
-    X_dev, y_dev = XGBoost.build_features(tuning_set, categories)
-    X_eval, y_eval = XGBoost.build_features(eval_set, categories)
+    # Midterm results: original 7 features on the midterm split (load_data)
+    (X_train, y_train), (X_dev, y_dev), (X_eval, y_eval) = XGBoost.prepare(
+        "midterm", training_set, tuning_set, eval_set)
     # Early stopping always watches the dev set, never the test set
     model = XGBoost.train_model(X_train, y_train, X_dev, y_dev, n_estimators=2000, **XGB_BEST_PARAMS)
     return [score("XGBoost (tuned)", y_train, model.predict(X_train), y_eval, model.predict(X_eval))]
 
 
 def run_random_forest(training_set, tuning_set, eval_set):
-    columns = random_forest.fit_columns(training_set)
-    X_train, y_train = random_forest.build_features(training_set, columns)
-    X_eval, y_eval = random_forest.build_features(eval_set, columns)
+    # Midterm results: original 7 features on the midterm split (load_data)
+    columns = random_forest.fit_columns(training_set, "midterm")
+    X_train, y_train = random_forest.build_features(training_set, columns, "midterm")
+    X_eval, y_eval = random_forest.build_features(eval_set, columns, "midterm")
     model = random_forest.train_model(X_train, y_train, n_estimators=RF_TREES, **RF_BEST_PARAMS)
     return [score("Random forest (tuned)", y_train, model.predict(X_train), y_eval, model.predict(X_eval))]
 
