@@ -67,9 +67,10 @@ def run_xgboost(training_set, tuning_set, eval_set):
 
 
 def run_random_forest(training_set, tuning_set, eval_set):
-    columns = random_forest.fit_columns(training_set)
-    X_train, y_train = random_forest.build_features(training_set, columns)
-    X_eval, y_eval = random_forest.build_features(eval_set, columns)
+    # Midterm results: original 7 features on the midterm split (load_data)
+    columns = random_forest.fit_columns(training_set, "midterm")
+    X_train, y_train = random_forest.build_features(training_set, columns, "midterm")
+    X_eval, y_eval = random_forest.build_features(eval_set, columns, "midterm")
     model = random_forest.train_model(X_train, y_train, n_estimators=RF_TREES, **RF_BEST_PARAMS)
     return [score("Random forest (tuned)", y_train, model.predict(X_train), y_eval, model.predict(X_eval))]
 
