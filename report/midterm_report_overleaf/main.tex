@@ -107,7 +107,7 @@ It should be noted that this data is only representative of students who receive
 %======================================================================
 \section{Methods}
 
-With our inputs, as described above, we aim for a numerical output, a predicted median 4-year earnings, in dollars. We ran 4 separate models on our dataset, 2 as our baselines and 2 as our supervised learning models. Each model was fit only on the training set, with the dev set used to produce the metrics to tweak each model's hyperparameters.
+With our inputs, as described above, we aim for a numerical output, a predicted median 4-year earnings, in dollars. We ran 5 separate models on our dataset, 2 as our baselines and 3 as our supervised learning models. Each model was fit only on the training set, with the dev set used to produce the metrics to tweak each model's hyperparameters.
 
 \subsection{Baselines}
 
@@ -128,11 +128,23 @@ We also tested ridge regression (L2 regularization), which adds a penalty $\lamb
 
 \subsection{XGBoost}
 
-Lastly, we employed XGBoost as our non-linear machine learning model. This way, more complex relationships between features can be captured, such as the effect of public vs.\ private institutions on a given major's outcomes.
+Next, we employed XGBoost as our first non-linear machine learning model. This way, more complex relationships between features can be captured, such as the effect of public vs.\ private institutions on a given major's outcomes.
 
 Our XGBoost model uses the same seven features as linear regression, but with categorical features passed in directly. Once more, since the category list is fixed from the training set, programs that appear in dev but not in training are considered missing.
 
 This model makes a single prediction near the mean training earnings, and branches off decision trees to fit the remaining errors. Their outputs are then scaled by the learning rate, prior to their addition. Our hyperparameters are the depth, or number of features that can interact in a tree, learning rate, minimum child weight (the minimum amount of data per leaf), the subsample (set to 80\%), and our tree count (chosen by early stopping). The final configuration was selected by the lowest dev RMSE across a 48-configuration grid.
+
+\subsection{Random Forest}
+
+Lastly, we employed Random Forest as our second non-linear machine learning model. Like XGBoost, it is built from decision trees, but its trees are grown independently of one another, rather than each correcting the errors of the last. This way, we can see how much of XGBoost's performance comes from using trees in general, as opposed to boosting specifically.
+
+Our Random Forest model uses the same seven features as our other models. As with linear regression, categorical features are split into binary columns, totaling 297 features (one fewer than linear regression, as \texttt{MAIN} is kept as a single column), and majors unseen in training are encoded as all 0's. Numeric features are not standardized, since trees only split on thresholds.
+
+Each tree is grown on a random sample of the training set, drawn with replacement, and considers only a random subset of features at each split, so that the trees differ from one another. Then, where $B$ is the number of trees and $T_b(x)$ is the prediction of tree $b$ for program $x$, the final prediction is their average:
+\[
+\hat{y} = \frac{1}{B} \sum_{b=1}^{B} T_b(x)
+\]
+Our hyperparameters are the fraction of features considered at each split, the minimum leaf size (the minimum number of programs per leaf), the maximum depth, and the tree count. The first three were selected by the lowest dev RMSE across a 60-configuration grid (with 300 trees each), after which we increased the tree count to 500.
 
 %======================================================================
 \section{Experiments}
@@ -154,6 +166,7 @@ Overall mean & \$20,456 & \$20,665 & \$15,894 \\
 Major mean & \$12,670 & \$12,954 & \$8,691 \\
 Linear reg.\ (GD) & \$12,227 & \$12,296 & \$8,257 \\
 Ridge ($\lambda = 10^{-5}$) & \$12,231 & \$12,296 & \$8,258 \\
+Random forest & \$4,327 & \$11,222 & \$7,749 \\
 \textbf{XGBoost} & \textbf{\$8,612} & \textbf{\$10,493} & \textbf{\$7,288} \\
 \bottomrule
 \end{tabular}
@@ -213,6 +226,42 @@ As for ridge regression, its improvement over base linear regression was negligi
 Our tuned XGBoost hyperparameters (depth, learning rate, minimum child weight, subsample, and early-stopping tree count) came out to 6, 0.03, 5, 0.8, and 413, respectively, with the top 10 configurations all within $\sim$\$60 of one another. This model saw the greatest performance, with $\sim$19\% lower dev RMSE than our major mean baseline.
 
 From these, it is clear XGBoost performed the best, but also had some overfitting, with a $\sim$\$1,900 increase in error from training to dev set. We also see that Major Program made the greatest impact on predictions, cutting error $\sim$37\% from overall mean. Moreover, the relationship between the other 6 features is significant, as XGBoost saw a 19\% increase in performance versus linear regression's 5\%. Lastly, we see that XGBoost had a higher RMSE compared to MAE, suggesting that there are a handful of rather sizeable errors, as opposed to many smaller ones.
+
+\subsection{Random Forest}
+
+Our tuned Random Forest hyperparameters (fraction of features per split, minimum leaf size, maximum depth, and tree count) came out to 0.05, 1, unlimited, and 500, respectively. Relatively speaking, its dev RMSE and dev MAE are $\sim$13\% and $\sim$11\% better than the corresponding Major Mean metrics, placing it between linear regression and XGBoost.
+
+When tuning the fraction of features and minimum leaf size, we found the results in Table~\ref{tab:rf}.
+
+\begin{table}[t]
+\caption{Development RMSE of Random Forest (300 trees, unlimited depth), by fraction of features considered per split and minimum leaf size.}
+\label{tab:rf}
+\vskip 0.15in
+\begin{center}
+\begin{small}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Minimum leaf size}} \\
+\cmidrule(lr){2-5}
+\textbf{Features} & \textbf{1} & \textbf{2} & \textbf{5} & \textbf{10} \\
+\midrule
+0.05 & \textbf{\$11,260} & \$12,022 & \$13,404 & \$14,641 \\
+0.1 & \$11,312 & \$11,577 & \$12,546 & \$13,562 \\
+0.2 & \$11,350 & \$11,520 & \$12,192 & \$13,066 \\
+0.33 & \$11,381 & \$11,526 & \$12,113 & \$12,888 \\
+0.5 & \$11,376 & \$11,567 & \$12,062 & \$12,739 \\
+1.0 & \$11,448 & \$11,666 & \$12,071 & \$12,621 \\
+\bottomrule
+\end{tabular}
+\end{small}
+\end{center}
+\vskip -0.1in
+\end{table}
+
+From these, we can see that larger trees consistently performed better: dev RMSE rises with leaf size, and limiting depth to 20 raised it to at least \$13,820. This is likely due to our binary major columns, as each split can only separate a single major from the rest, so many splits are needed to tell majors apart. The fraction of features had less of an impact, with all values within $\sim$\$190 of one another at a leaf size of 1. Our best value was the smallest we tested, so a smaller one may perform marginally better. Lastly, adding trees had diminishing returns, as going from 500 to 800 trees improved dev RMSE by only $\sim$\$14.
+
+Compared with XGBoost, Random Forest's dev RMSE was $\sim$7\% higher. It also had a far larger gap between training and dev RMSE ($\sim$\$6,900), though this is expected, as its fully grown trees nearly memorize the programs they were trained on. We believe XGBoost performed better for two reasons. First, its trees correct one another's errors, whereas averaging cannot fix errors that all trees share. Second, it takes in majors directly, allowing it to group similar majors in a single split. Still, as both models clearly outperformed linear regression, this further suggests that the relationships between our features are non-linear.
 
 %======================================================================
 \section{Discussion}
