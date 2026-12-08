@@ -20,13 +20,41 @@ CATEGORICAL_FEATURES = [
 ]
 
 
-def prepare_features(train_df, dev_df):
+def institution_features():
+    """(numeric, categorical) columns for the final-report linear model: the same features the
+    tree models use (XGBoost.FEATURE_SETS["inst"]), including CIP_FAMILY. Binary flags such as
+    MAIN and INST_HBCU are treated as numeric (standardized), which is equivalent for a linear model."""
+    import XGBoost
+    categorical, numeric = XGBoost.FEATURE_SETS["inst"]
+    return list(numeric), list(categorical)
+
+
+def prepare_features(train_df, dev_df, numeric_features=None, categorical_features=None):
+    numeric_features = NUMERIC_FEATURES if numeric_features is None else numeric_features
+    categorical_features = CATEGORICAL_FEATURES if categorical_features is None else categorical_features
+    if "CIP_FAMILY" in categorical_features:
+        # Derived columns (2-digit CIP family, integer category codes) shared with the tree models
+        import XGBoost
+        train_df, dev_df = XGBoost.add_derived(train_df), XGBoost.add_derived(dev_df)
+
     # Select the features from both datasets
-    train_X = train_df[NUMERIC_FEATURES + CATEGORICAL_FEATURES].copy()
-    dev_X = dev_df[NUMERIC_FEATURES + CATEGORICAL_FEATURES].copy()
+    train_X = train_df[numeric_features + categorical_features].copy()
+    dev_X = dev_df[numeric_features + categorical_features].copy()
+
+    # Missing numeric values (suppressed "PS", or institution data not reported): fill with the
+    # training median, and where training has missing values add a 0/1 indicator so the model can
+    # learn whether those programs differ. The midterm data has no missing values here, so this is
+    # a no-op for the midterm results.
+    for col in numeric_features:
+        median = train_X[col].median()
+        if train_X[col].isna().any():
+            train_X[f"{col}_MISSING"] = train_X[col].isna().astype(float)
+            dev_X[f"{col}_MISSING"] = dev_X[col].isna().astype(float)
+        train_X[col] = train_X[col].fillna(median)
+        dev_X[col] = dev_X[col].fillna(median)
 
     # Standardize numerical features using training statistics
-    for col in NUMERIC_FEATURES:
+    for col in numeric_features:
         mean = train_X[col].mean()
         std = train_X[col].std()
 
@@ -36,21 +64,21 @@ def prepare_features(train_df, dev_df):
         train_X[col] = (train_X[col] - mean) / std
         dev_X[col] = (dev_X[col] - mean) / std
 
-    # Convert categorical features to strings
-    for col in CATEGORICAL_FEATURES:
+    # Convert categorical features to strings (missing categories become their own column)
+    for col in categorical_features:
         train_X[col] = train_X[col].astype(str)
         dev_X[col] = dev_X[col].astype(str)
 
     # One-hot encode categorical features
     train_X = pd.get_dummies(
         train_X,
-        columns=CATEGORICAL_FEATURES,
+        columns=categorical_features,
         dtype=float
     )
 
     dev_X = pd.get_dummies(
         dev_X,
-        columns=CATEGORICAL_FEATURES,
+        columns=categorical_features,
         dtype=float
     )
 

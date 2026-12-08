@@ -89,7 +89,6 @@ def fit_categories(train_df, categorical):
     train_df = add_derived(train_df)
     return {col: sorted(train_df[col].dropna().unique()) for col in categorical}
 
-
 def build_features(df, categories, feature_set="inst"):
     categorical, numeric = resolve_features(feature_set)
     df = add_derived(df)
